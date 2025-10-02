@@ -11,3 +11,8 @@ venv/
 .env.*
 .DS_Store
 *.log
+.pytest_cache/
+.coverage
+output/
+logs/
+settings.ini
