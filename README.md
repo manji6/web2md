@@ -1,61 +1,205 @@
 # Web2MD
 
-CLI ツールとして Web ページを Markdown へ保存し、必要に応じて HTML や画像アセットも取得します。標準変換モード（`markdownify` 使用）に加え、生成 AI モードでページ構造を理解した Markdown を生成することもできます。
+[English README](#english-readme)
 
-## セットアップ
+Web2MD は Web ページを Markdown 形式でアーカイブし、必要に応じて HTML や画像アセットをローカルに保存する CLI ツールです。通常の HTML→Markdown 変換（`markdownify`）に加えて、生成 AI を使ってページ構造を理解した Markdown を生成するモードも備えています。
+
+## 主な機能
+- 単一 URL または URL リスト（1 行 1 URL のテキストファイル）からの一括変換
+- HTML→Markdown 標準モードと、生成 AI モードの切り替え
+- 画像の取り扱いを `ignore` / `download` / `link` から選択
+- Markdown 出力に目次（TOC）を付与するオプション
+- Markdown から完全な HTML 文書（`<!DOCTYPE html>`〜`</html>`）を生成
+- AI モード時のトークン使用量と推定コストのサマリ表示
+
+## 動作要件
+- Python 3.11 以上
+- ネットワークアクセス（外部サイトの変換や生成 AI モードを利用する場合）
+
+## インストール手順
+1. 仮想環境を作成してアクティブ化します。
+   ```bash
+   python -m venv .venv
+   source .venv/bin/activate
+   ```
+2. 通常インストールします。
+   ```bash
+   pip install .
+   ```
+   これで `web2md` コマンド（または `python -m web2md.cli`）が利用できます。
+
+> **開発者向けメモ**: コード変更をすぐ反映したい場合は `pip install -e .` で editable インストールにすると便利です。
+
+## 設定ファイル
+`settings.ini`（INI 形式）で各種オプションを管理します。`docs/settings.sample.ini` をコピーして必要事項を編集してください。
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -e .[dev]
+cp docs/settings.sample.ini SETTINGS.ini
 ```
 
-開発時は `python -m pytest` でテストを実行できます。
+主な項目:
+- `[cli]` : デフォルトモード、出力ディレクトリ、TOC・画像設定、ログ設定
+- `[ai]`  : モデル名、プロンプトテンプレートパス、最大トークン数、トークン単価（推定コスト計算に使用）
+- `[api]` : API プロバイダ名、`api_base`、`api_key`
+  - OpenRouter を使う場合は `api_base = https://openrouter.ai/api/v1` 等に変更可能
+  - API キーは `WEB2MD_API_KEY` 環境変数でも設定可能
+- `[network]` : HTTP タイムアウトやリトライ回数
+- `[logging]` : 標準出力・ファイル出力のログレベル
 
 ## 使い方
-
+### 基本例
 ```bash
 web2md --url https://example.com --output-dir output
 ```
 
-主なオプション:
+主な CLI オプション:
+- `--mode {standard,ai}` : 変換モードの指定（未指定時は設定ファイルの `default_mode`）
+- `--toc` / `--images {ignore,download,link}` / `--output-html`
+- `--relative-paths` : 結果サマリに表示する保存先のパスを `output_dir` 基準の相対パスにする
+- `--log` / `--log-file` / `--quiet` : ログ出力制御
+- `--config` : 独自の設定ファイルを指定
 
-- `--url` / `-u`: 変換対象 URL または URL を列挙したテキストファイル（1 行 1 URL）
-- `--mode`: `standard`（デフォルト）または `ai`
-- `--output-dir`: 出力ディレクトリ（未指定時は設定ファイルの `default_output_dir`）
-- `--toc`: 目次を冒頭に追記
-- `--images`: `ignore` / `download` / `link`
-- `--output-html`: Markdown と同名の HTML を併せて保存
-- `--relative-paths`: 処理完了時に表示する保存先パスを `output_dir` からの相対パスで表示
-- `--log`, `--log-file`, `--quiet`: ログ出力制御
+**注意**: CLI の URL 指定で単一 URL を渡した場合はそのページを変換、ファイルパスを渡すと 1 行 1 URL のリストとして処理します。
 
-設定ファイル `settings.ini` をカレントディレクトリに置くか、`--config` で明示指定すると CLI オプションより先に読み込まれます。
+### HTML 出力
+`--output-html` を指定すると Markdown と同名の HTML ファイルも生成されます。生成される HTML には以下のメタ情報が含まれます。
+- ページタイトル（変換結果のメタデータや元の HTML から取得）
+- 元ページ URL (`<meta name="source-url">`)
+- 取得日時 (`<meta name="fetched-at">`)
+- 任意の追加メタデータ（変換結果で `metadata` に含まれる項目）
 
-## settings.ini の例
+### AI モード
+AI モードを利用するには、設定ファイルで以下を設定してください。
+- `[ai] model` : 利用したいモデル名（例: `gpt-5-large`, `openrouter/whatever`）
+- `[api] api_key` : 生成 AI サービスの API キー
+- `[api] api_base` : エンドポイント（例: OpenRouter なら `https://openrouter.ai/api/v1`）
 
-`docs/settings.sample.ini` を参照してください。主なセクション:
+実行例:
+```bash
+web2md --mode ai --url https://example.com
+```
 
-- `[cli]`: デフォルトモード、出力先、TOC/画像設定など
-- `[ai]`: モデル名、プロンプトテンプレート、トークン上限、トークン単価（`prompt_token_rate`/`completion_token_rate`）
-- `[api]`: プロバイダ、API キー（`WEB2MD_API_KEY` 環境変数で上書き可能）、エンドポイント
-- `[network]`: HTTP タイムアウトとリトライ
-- `[logging]`: ログレベル
+実行後、トークン使用量と推定コスト（`prompt_token_rate` / `completion_token_rate` に基づく）がサマリとして表示されます。
 
-## 生成 AI モード
+## 開発向け情報
+### テスト
+```bash
+python -m pytest
+```
 
-AI モードを利用するには:
+### コードスタイル
+必要に応じて `ruff` などを導入すると便利です。`pyproject.toml` に開発依存として定義済みです。
 
-1. `[api]` セクションで `api_key`（または環境変数 `WEB2MD_API_KEY`）を設定
-2. `[ai]` に `model` や `prompt_template` を記述
-3. トークン単価を設定すれば `prompt_token_rate` / `completion_token_rate` に基づいて概算コストが記録されます
+### プロジェクト構成
+```
+web2md/
+├── cli.py              # CLI エントリポイント
+├── config.py           # 設定読み込み
+├── runner.py           # 実行フロー
+├── ai_client.py        # 生成 AI API 呼び出し
+├── postprocess/        # TOC・画像・HTML 出力など
+├── converter/          # standard / ai コンバーター
+└── ...
+```
 
-実行時に API キーが設定されていない場合は CLI がエラーを表示して終了します。レスポンスの `usage` 情報からトークン数を集計し、`web2md.ai` ロガーにログが残ります。
-
-## エラー処理
-
-- URL リストファイルが空、または 429/503 エラーが指定回数を超えて続く場合は終了コード 1 で終了します。
-- 生成 AI モードで API 呼び出しに失敗した場合もエラーを標準エラー出力へ表示します。
+## ユースケースと制限
+- 外部サイトを変換するにはネットワークアクセスが必要です。環境によっては DNS 解決や HTTPS 通信がブロックされることがあります。
+- 生成 AI モードではページ本文をそのままプロンプトに渡しているため、ページが長い場合は応答に時間がかかることがあります。必要に応じてプロンプトテンプレートを調整してください。
+- API キーなどの機密情報は公開リポジトリにコミットしないようご注意ください。
 
 ## ライセンス
+MITライセンスとなります。
 
-暫定。プロジェクト整備後に追記予定です。
+## 貢献
+Issue や Pull Request によるフィードバックを歓迎します。バグ報告の際は再現手順とログを添えていただけると助かります。
+
+# English README
+
+Web2MD is a CLI tool that archives web pages as Markdown and optionally stores HTML output and image assets locally. In addition to the standard HTML→Markdown conversion (powered by `markdownify`), it offers an AI-assisted mode that leverages generative AI to produce Markdown that reflects page structure and content.
+
+## Key Features
+- Convert a single URL or a list of URLs (plain text with one URL per line)
+- Switch between standard conversion and AI-assisted markdown generation
+- Control how images are handled (`ignore`, `download`, or `link`)
+- Optionally insert a table of contents (TOC) into the generated Markdown
+- Generate full HTML documents (with `<!DOCTYPE html>`, metadata, and page titles) from Markdown
+- Summaries include token usage and estimated cost for AI mode
+
+## Requirements
+- Python 3.11+
+- Network access if you want to fetch external sites or invoke AI services
+
+## Installation
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install .
+```
+This installs the package normally so that the `web2md` CLI (or `python -m web2md.cli`) can be used.
+
+> **For contributors**: use `pip install -e .` for an editable install when you want immediate reflection of code changes.
+
+## Configuration
+Use `settings.ini` to configure CLI defaults, AI options, API credentials, network behavior, and logging. You can start from `docs/settings.sample.ini`:
+```bash
+cp docs/settings.sample.ini settings.ini
+```
+
+Key sections:
+- `[cli]`: default mode, output directory, TOC/image defaults, logging preferences
+- `[ai]`: model name, prompt template path, token limits, optional token rates for cost estimation
+- `[api]`: API provider, base URL, API key (can be overridden via `WEB2MD_API_KEY`)
+- `[network]`: HTTP timeout and retry behavior
+- `[logging]`: log levels for stdout and file output
+
+## Usage
+```bash
+web2md --url https://example.com --output-dir output
+```
+
+Important options:
+- `--mode {standard,ai}` to select the conversion mode
+- `--toc`, `--images {ignore,download,link}`, `--output-html`
+- `--relative-paths` to print output paths relative to `output_dir`
+- `--log`, `--log-file`, `--quiet`
+- `--config` to use an alternate configuration file
+
+Passing a file path to `--url` treats the file as a URL list (one per line).
+
+### HTML Output
+When `--output-html` is used, complete HTML documents are generated alongside Markdown. The HTML `<head>` contains metadata such as the original URL, fetch timestamp, and any additional metadata recorded in the conversion result.
+
+### AI Mode
+To enable AI mode, configure `[ai] model`, `[api] api_key`, and `[api] api_base` in `settings.ini`. Example invocation:
+
+```bash
+web2md --mode ai --url https://example.com
+```
+
+After completion, the CLI prints token usage and estimated cost based on the configured token rates.
+
+## Development Notes
+- Run tests with `python -m pytest`
+- Use an editable install (`pip install -e .`) when developing
+- Project layout:
+  ```
+  web2md/
+  ├── cli.py            # CLI entry point
+  ├── config.py         # settings loader
+  ├── runner.py         # pipeline controller
+  ├── ai_client.py      # AI API client
+  ├── postprocess/      # TOC, images, HTML generation
+  ├── converter/        # standard / AI converters
+  └── ...
+  ```
+
+## Limitations
+- External network access is required to fetch web pages or use remote AI APIs.
+- AI mode sends entire page text in the prompt; large pages may take longer. Adjust prompt templates as needed.
+- Keep API keys and secrets out of public repositories.
+
+## License
+TBD. Please set one before publishing.
+
+## Contributing
+Issues and pull requests are welcome. Include reproduction steps and logs when reporting problems.

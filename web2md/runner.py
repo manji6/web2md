@@ -72,13 +72,18 @@ def run(
         logger.info("開始: %s", task.url)
         try:
             html_doc = _fetch(task, app_settings)
+            logger.debug("フェッチ完了: %s", task.url)
+
             markdown_result = _convert(html_doc, runtime_options, app_settings, ai_resources)
+            logger.debug("Markdown 変換完了: %s", task.url)
+
             markdown_text, html_text = _postprocess(
                 markdown_result,
                 html_doc,
                 runtime_options,
                 app_settings,
             )
+            logger.debug("ポストプロセス完了: %s", task.url)
             output_path = _write_outputs(markdown_text, html_text, html_doc, runtime_options)
             if markdown_result.token_usage:
                 total_prompt_tokens += markdown_result.token_usage.prompt_tokens
@@ -142,6 +147,7 @@ def run(
 
 
 def _fetch(task: FetchTask, app_settings: AppSettings) -> HtmlDocument:
+    logger.debug("HTTP フェッチ開始: %s", task.url)
     return http_fetcher.fetch(task.url, app_settings.network)
 
 
@@ -157,6 +163,7 @@ def _convert(
         if ai_resources is None:
             raise RuntimeError("AI resources not initialized")
         template, client = ai_resources
+        logger.debug("AI 変換開始: %s", html_doc.url)
         return ai_converter.convert_with_ai(html_doc, app_settings.ai, template, client)
     raise ValueError(f"Unknown conversion mode: {runtime_options.mode}")
 
@@ -170,6 +177,7 @@ def _postprocess(
     markdown_text = markdown_result.markdown
 
     if runtime_options.enable_toc:
+        logger.debug("TOC 追加: %s", html_doc.url)
         markdown_text = toc_builder.add_toc(markdown_text)
 
     markdown_text, _ = image_processor.process_images(
@@ -182,7 +190,20 @@ def _postprocess(
 
     html_text: Optional[str] = None
     if runtime_options.output_html:
-        html_text = html_renderer.render_html(markdown_text)
+        html_title = (
+            markdown_result.metadata.get("title")
+            if markdown_result.metadata else None
+        )
+        if not html_title:
+            html_title = html_doc.title
+        logger.debug("HTML 生成: %s", html_doc.url)
+        html_text = html_renderer.render_html(
+            markdown_text,
+            title=html_title,
+            source_url=html_doc.url,
+            fetched_at=html_doc.fetched_at,
+            metadata=markdown_result,
+        )
 
     return markdown_text, html_text
 

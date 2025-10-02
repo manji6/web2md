@@ -87,6 +87,13 @@ class AiClient:
             "temperature": 0.2,
         }
 
+        logger.info(
+            "AI リクエスト送信: model=%s max_tokens=%s prompt_tokens_hint=%d",
+            self.ai_settings.model,
+            self.ai_settings.max_output_tokens,
+            len(prompt.split()),
+        )
+
         for attempt in range(self.max_retries + 1):
             self._respect_rate_limit()
             try:

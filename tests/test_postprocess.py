@@ -80,5 +80,11 @@ def test_process_images_download(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 
 
 def test_render_html() -> None:
-    html = html_renderer.render_html("# Title")
-    assert "<h1>Title</h1>" in html
+    result = html_renderer.render_html(
+        "# Title", title="Sample", source_url="https://example.com", fetched_at=datetime.now(timezone.utc)
+    )
+    assert result.startswith("<!DOCTYPE html>")
+    assert "<html" in result
+    assert "<title>Sample</title>" in result
+    assert "<h1>Title</h1>" in result
+    assert result.rstrip().endswith("</html>")

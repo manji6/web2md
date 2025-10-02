@@ -6,7 +6,8 @@ import pytest
 from web2md.config import load_settings
 
 
-def test_load_settings_defaults(tmp_path: Path) -> None:
+def test_load_settings_defaults(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
     settings = load_settings(environ={}, settings_path=None)
     assert settings.cli.default_mode == "standard"
     assert settings.cli.enable_toc is False

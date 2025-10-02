@@ -7,7 +7,7 @@ name = "web2md"
 version = "0.1.0"
 description = "CLI tool to archive web pages as Markdown"
 readme = "README.md"
-authors = [{ name = "Your Name", email = "you@example.com" }]
+authors = [{ name = "manji6" }]
 requires-python = ">=3.11"
 dependencies = [
     "requests>=2.32.3",
@@ -22,6 +22,11 @@ dev = [
     "pytest>=8.3.2",
     "ruff>=0.6.2",
 ]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["web2md*"]
+
 
 [project.scripts]
 web2md = "web2md.cli:main"
