@@ -1,0 +1,12 @@
+[cli]
+approval_policy = "on-request"
+network_access = "enabled"
+
+[notifications]
+triggers = ["turn-complete", "approval-requested"]
+
+[reasoning]
+effort = "medium"
+
+[tools.web_search]
+enabled = true
